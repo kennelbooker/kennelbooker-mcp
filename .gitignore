@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.log
+.env
+build/
+
+# Internal hand-off notes. These describe unpatched defects in the live API
+# and belong in the KennelBooker working folder, not in a public repository.
+NOTES.md
+
+# Source for the developer portal's install page, delivered into the
+# KennelBooker.Developer solution rather than shipped with this package.
+portal/

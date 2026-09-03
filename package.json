@@ -1,0 +1,65 @@
+{
+  "name": "@kennelbooker/mcp",
+  "version": "0.1.0",
+  "description": "Model Context Protocol server for the KennelBooker public API. Gives AI assistants read-only access to a kennel's bookings, customers and pets.",
+  "license": "MIT",
+  "author": {
+    "name": "KennelBooker",
+    "url": "https://www.kennelbooker.com"
+  },
+  "homepage": "https://developer.kennelbooker.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kennelbooker/kennelbooker-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kennelbooker/kennelbooker-mcp/issues"
+  },
+  "mcpName": "io.github.kennelbooker/kennelbooker-mcp",
+  "type": "module",
+  "bin": {
+    "kennelbooker-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node test/smoke.mjs",
+    "bundle": "node scripts/build-bundle.mjs",
+    "inspect": "npx -y @modelcontextprotocol/inspector node dist/index.js",
+    "prepublishOnly": "npm run test"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "modelcontextprotocol",
+    "kennelbooker",
+    "kennel",
+    "boarding",
+    "cattery",
+    "pet-care",
+    "api"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}

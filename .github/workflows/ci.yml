@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        # 18 is the floor declared in engines; 22 is what the .mcpb bundle
+        # runs on inside Claude Desktop.
+        node: [18, 22]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  bundle:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the .mcpb bundle
+        run: npm run bundle
+
+      # Proves the packed bundle actually starts with its own bundled
+      # dependencies, which a plain `npm test` against dist/ does not.
+      - name: Test the packed bundle
+        run: |
+          npx -y @anthropic-ai/mcpb@2.1.2 unpack build/*.mcpb build/unpacked
+          MCP_ENTRY=build/unpacked/server/index.js node test/smoke.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpb-bundle
+          path: build/*.mcpb
+          if-no-files-found: error

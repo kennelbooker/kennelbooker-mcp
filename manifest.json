@@ -1,0 +1,66 @@
+{
+  "manifest_version": "0.2",
+  "name": "kennelbooker",
+  "display_name": "KennelBooker",
+  "version": "0.1.0",
+  "description": "Ask your assistant about your kennel's bookings, customers and pets.",
+  "long_description": "Connects your assistant to your KennelBooker account so you can ask questions in plain English - who is arriving tomorrow, whether a pet has medication, how many bookings are unpaid this month.\n\nRead-only. It can look things up but cannot create, change or cancel anything, so there is no risk of it altering a booking.\n\nYou will need an API key, which you can generate in KennelBooker under Settings then API.",
+  "author": {
+    "name": "KennelBooker",
+    "url": "https://www.kennelbooker.com"
+  },
+  "homepage": "https://developer.kennelbooker.com",
+  "documentation": "https://developer.kennelbooker.com/Mcp",
+  "support": "https://www.kennelbooker.com/contact",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["kennelbooker", "kennel", "cattery", "boarding", "bookings", "pets"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "KB_API_KEY": "${user_config.api_key}",
+        "KB_API_BASE_URL": "${user_config.base_url}"
+      }
+    }
+  },
+  "user_config": {
+    "api_key": {
+      "type": "string",
+      "title": "API key",
+      "description": "Generate this in KennelBooker under Settings > API, then paste it here. It is stored securely and never leaves this computer except in requests to KennelBooker.",
+      "sensitive": true,
+      "required": true
+    },
+    "base_url": {
+      "type": "string",
+      "title": "API address",
+      "description": "Leave this alone unless KennelBooker support asks you to change it.",
+      "default": "https://api.kennelbooker.com/api/v1",
+      "sensitive": false,
+      "required": false
+    }
+  },
+  "tools": [
+    { "name": "list_bookings", "description": "Search bookings by date, type, status, customer or free text." },
+    { "name": "get_booking", "description": "Fetch one booking by id or by booking reference." },
+    { "name": "list_arrivals", "description": "Every booking checking in on a given date." },
+    { "name": "list_departures", "description": "Every booking checking out on a given date." },
+    { "name": "list_customers", "description": "Search customers by name, email, mobile or date." },
+    { "name": "get_customer", "description": "Fetch one customer, with contact details and messaging consent." },
+    { "name": "list_customer_pets", "description": "Every pet belonging to one customer." },
+    { "name": "list_customer_bookings", "description": "One customer's booking history." },
+    { "name": "list_pets", "description": "Search pets by name, owner name, species or breed." },
+    { "name": "get_pet", "description": "Fetch one pet's full care record." },
+    { "name": "check_api_status", "description": "Check the API is reachable and the key is accepted." }
+  ],
+  "tools_generated": false,
+  "compatibility": {
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  }
+}

@@ -1,0 +1,90 @@
+name: Release
+
+# Tag a release to publish it:
+#
+#   npm version minor          # bumps package.json and tags v0.2.0
+#   # bump "version" in manifest.json to match, amend the commit
+#   git push --follow-tags
+#
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the GitHub release
+  id-token: write # npm provenance
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+
+      # A tag that disagrees with package.json publishes the wrong version to
+      # npm under the right-looking tag, which is painful to undo.
+      - name: Check the tag matches package.json and manifest.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          mcpb=$(node -p "require('./manifest.json').version")
+
+          echo "tag=$tag package.json=$pkg manifest.json=$mcpb"
+
+          if [ "$tag" != "$pkg" ] || [ "$tag" != "$mcpb" ]; then
+            echo "::error::Version mismatch. All three must agree."
+            exit 1
+          fi
+
+      - name: Test
+        run: npm test
+
+      - name: Build the .mcpb bundle
+        run: npm run bundle
+
+      - name: Test the packed bundle
+        run: |
+          npx -y @anthropic-ai/mcpb@2.1.2 unpack build/*.mcpb build/unpacked
+          MCP_ENTRY=build/unpacked/server/index.js node test/smoke.mjs
+
+      - name: Publish to npm
+        run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Create the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/*.mcpb
+          generate_release_notes: true
+          body: |
+            ## Installing
+
+            **Claude Desktop, or any app that takes MCP bundles** — download the
+            `.mcpb` file below, then drag it onto Settings → Extensions. You will
+            be asked for your KennelBooker API key, which you can generate in
+            KennelBooker under Settings → API. Nothing else to install.
+
+            **Everything else** — add this to your MCP client's config:
+
+            ```json
+            {
+              "mcpServers": {
+                "kennelbooker": {
+                  "command": "npx",
+                  "args": ["-y", "@kennelbooker/mcp"],
+                  "env": { "KB_API_KEY": "your_api_key" }
+                }
+              }
+            }
+            ```
+
+            Full documentation: https://developer.kennelbooker.com/Mcp
