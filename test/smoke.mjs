@@ -50,6 +50,14 @@ const BOOKING = {
   bookingPaid: false,
   hasPayment: false,
   roomAllocation: "Suite 1",
+  checkInTime: "09:15",
+  checkOutTime: "17:30",
+  checkInTimeSlot: "am",
+  checkOutTimeSlot: "pm",
+  cancellationReason: "Customer rearranged travel",
+  cancellationDate: "2026-04-28T11:02:00Z",
+  createdDate: "2026-03-14T09:41:00Z",
+  updatedDate: "2026-04-02T16:20:00Z",
 };
 
 const PET = {
@@ -126,6 +134,17 @@ const CUSTOMER = {
   pushMessage_Accepts_Marketing: false,
   pushMessage_Accepts_Postcards: false,
   pushMessage_Accepts_Direct_Messages: false,
+  loyaltyPointsBalance: 120,
+};
+
+/** A business with no loyalty scheme returns 0, which must not be tidied away. */
+const CUSTOMER_NO_LOYALTY = {
+  customerId: 166,
+  firstname: "Another",
+  secondname: "Customer",
+  email: "another@example.com",
+  archived: false,
+  loyaltyPointsBalance: 0,
 };
 
 const paged = (items) => ({
@@ -167,7 +186,9 @@ function startStubApi() {
       case "/bookings/reference/1-WTKB000229":
         return send(BOOKING);
       case "/customers":
-        return send(paged([CUSTOMER]));
+        return send(paged([CUSTOMER, CUSTOMER_NO_LOYALTY]));
+      case "/customers/165/bookings":
+        return send(paged([BOOKING]));
       case "/pets/56008":
         return send(PET);
       case "/pets/999999":
@@ -341,6 +362,76 @@ check("customers fold consent flags and address lines", async () => {
   assert.deepEqual(customer.address, ["12 Main Street, Cork", "12 Main Street", "Cork", "T12 AB34"]);
   assert.equal(customer.emailSecondary, undefined);
   assert.equal(customer.email, "customer@example.com");
+});
+
+check("loyalty points survive shaping, including a zero balance", async () => {
+  const items = json(await client.callTool({ name: "list_customers", arguments: {} })).items;
+
+  assert.equal(items[0].loyaltyPointsBalance, 120);
+
+  // The tidying pass drops blanks. A zero balance is a real answer - the
+  // business runs no loyalty scheme - so it has to survive as 0, not vanish.
+  assert.ok("loyaltyPointsBalance" in items[1], "zero balance was dropped from the response");
+  assert.equal(items[1].loyaltyPointsBalance, 0);
+});
+
+check("booking times and cancellation reason come through", async () => {
+  const booking = json(await client.callTool({
+    name: "get_booking",
+    arguments: { reference: "1-WTKB000229" },
+  }));
+
+  assert.equal(booking.checkInTime, "09:15");
+  assert.equal(booking.checkOutTime, "17:30");
+  assert.equal(booking.checkInTimeSlot, "am");
+  assert.equal(booking.checkOutTimeSlot, "pm");
+  assert.equal(booking.cancellationReason, "Customer rearranged travel");
+  assert.equal(booking.cancellationDate, "2026-04-28T11:02:00Z");
+  assert.equal(booking.createdDate, "2026-03-14T09:41:00Z");
+  assert.equal(booking.updatedDate, "2026-04-02T16:20:00Z");
+});
+
+check("updatedSince is sent as request.updatedSince", async () => {
+  seen.length = 0;
+
+  await client.callTool({
+    name: "list_bookings",
+    arguments: { updatedSince: "2026-09-01T00:00:00Z" },
+  });
+
+  const q = seen.find((e) => e.route === "/bookings").query;
+
+  assert.ok(q.includes("request.updatedSince=2026-09-01"), q);
+});
+
+check("check-out filters are sent as request.checkOut*", async () => {
+  seen.length = 0;
+
+  await client.callTool({
+    name: "list_bookings",
+    arguments: { from: "2026-05-01", to: "2026-05-31", checkOutFrom: "2026-05-02", checkOutTo: "2026-06-03" },
+  });
+
+  const q = seen.find((e) => e.route === "/bookings").query;
+
+  assert.ok(q.includes("request.from=2026-05-01"), q);
+  assert.ok(q.includes("request.to=2026-05-31"), q);
+  assert.ok(q.includes("request.checkOutFrom=2026-05-02"), q);
+  assert.ok(q.includes("request.checkOutTo=2026-06-03"), q);
+});
+
+check("a customer's bookings take the same check-out filters", async () => {
+  seen.length = 0;
+
+  await client.callTool({
+    name: "list_customer_bookings",
+    arguments: { customerId: 165, checkOutFrom: "2026-05-02" },
+  });
+
+  const call = seen.find((e) => e.route === "/customers/165/bookings");
+
+  assert.ok(call, "no request reached the customer bookings route");
+  assert.ok(call.query.includes("request.checkOutFrom=2026-05-02"), call.query);
 });
 
 check("a 404 becomes actionable guidance", async () => {

@@ -24,11 +24,18 @@ export function registerCustomerTools(
       description:
         "Search this kennel's customers. `search` covers first name, surname, " +
         "email and mobile, so it is the usual way to find someone by name.\n\n" +
-        "Archived customers are excluded unless you pass archived=true.\n\n" +
+        "Active and archived customers are both returned unless you pass archived: " +
+        "false for active only, true for archived only.\n\n" +
         "Returns a paged envelope: page, pageSize, totalRecords, totalPages, " +
         "items. Each customer carries contact details, address, emergency " +
-        "contact and a `consent` object listing the marketing and messaging " +
-        "permissions they have granted. Permissions not listed are not granted.",
+        "contact, `loyaltyPointsBalance`, and a `consent` object listing the " +
+        "marketing and messaging permissions they have granted. Permissions " +
+        "not listed are not granted.\n\n" +
+        "`loyaltyPointsBalance` is the points the customer can spend now, not " +
+        "a lifetime total: it goes up when a booking is checked out and down " +
+        "when a reward is claimed. It reads 0 for businesses that do not run " +
+        "a loyalty scheme, so do not treat 0 as \"no points earned\" without " +
+        "checking the business uses loyalty at all.",
       inputSchema: {
         search: z
           .string()
@@ -43,7 +50,10 @@ export function registerCustomerTools(
         archived: z
           .boolean()
           .optional()
-          .describe("Include archived customers. Omit to see active customers only."),
+          .describe(
+            "Omit to get active and archived customers together, false for active " +
+              "only, true for archived only."
+          ),
         ...pagingShape,
       },
       annotations: { ...READ_ONLY, title: "List customers" },
@@ -75,7 +85,9 @@ export function registerCustomerTools(
       title: "Get a customer",
       description:
         "Fetch one customer by id, including their contact details, address, " +
-        "emergency contact and messaging consent.\n\n" +
+        "emergency contact, messaging consent and `loyaltyPointsBalance` - " +
+        "the loyalty points they can spend now, which is 0 for businesses " +
+        "that do not run a loyalty scheme.\n\n" +
         "If you have a name rather than an id, use list_customers first.",
       inputSchema: {
         customerId: z.number().int().positive().describe("The numeric customer id."),
@@ -131,8 +143,17 @@ export function registerCustomerTools(
         "someone books, or when they last stayed.",
       inputSchema: {
         customerId: z.number().int().positive().describe("The numeric customer id."),
-        from: isoDate.optional().describe("Start of the booking date range, inclusive."),
-        to: isoDate.optional().describe("End of the booking date range, inclusive."),
+        from: isoDate.optional().describe("Only bookings checking in on or after this date."),
+        to: isoDate.optional().describe("Only bookings checking in on or before this date."),
+        checkOutFrom: isoDate
+          .optional()
+          .describe("Only bookings checking out on or after this date."),
+        checkOutTo: isoDate
+          .optional()
+          .describe("Only bookings checking out on or before this date."),
+        updatedSince: isoDate
+          .optional()
+          .describe("Only bookings changed on or after this date."),
         bookingType: z
           .string()
           .optional()
@@ -154,6 +175,9 @@ export function registerCustomerTools(
         const payload = await client.get(`/customers/${args.customerId}/bookings`, {
           "request.from": args.from,
           "request.to": args.to,
+          "request.checkOutFrom": args.checkOutFrom,
+          "request.checkOutTo": args.checkOutTo,
+          "request.updatedSince": args.updatedSince,
           "request.bookingType": args.bookingType,
           "request.status": args.status,
           "request.serviceId": args.serviceId,

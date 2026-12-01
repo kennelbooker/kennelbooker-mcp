@@ -34,14 +34,33 @@ export function registerBookingTools(
         "which match on the check-in or check-out date exactly.\n\n" +
         "Returns a paged envelope: page, pageSize, totalRecords, totalPages, " +
         "items. Each booking carries the customer's name and contact details, " +
-        "the pet names, dates, room and payment state.",
+        "the pet names, dates and times, room, payment state, createdDate, " +
+        "updatedDate and, on cancelled bookings, a cancellationReason and " +
+        "cancellationDate.\n\n" +
+        "`from`/`to` match the check-in date and `checkOutFrom`/`checkOutTo` " +
+        "match the check-out date. A stay that starts before your window and " +
+        "ends inside it will only be found by the check-out pair, so for " +
+        "\"every booking touching May\" ask twice and merge, rather than " +
+        "assuming one range covers it.",
       inputSchema: {
         from: isoDate
           .optional()
-          .describe("Start of the booking date range, inclusive."),
+          .describe("Only bookings checking in on or after this date."),
         to: isoDate
           .optional()
-          .describe("End of the booking date range, inclusive."),
+          .describe("Only bookings checking in on or before this date."),
+        checkOutFrom: isoDate
+          .optional()
+          .describe("Only bookings checking out on or after this date."),
+        checkOutTo: isoDate
+          .optional()
+          .describe("Only bookings checking out on or before this date."),
+        updatedSince: isoDate
+          .optional()
+          .describe(
+            "Only bookings changed on or after this date. Use it to sync " +
+              "incrementally rather than re-reading everything."
+          ),
         bookingType: z
           .string()
           .optional()
@@ -82,6 +101,9 @@ export function registerBookingTools(
         const payload = await client.get("/bookings", {
           "request.from": args.from,
           "request.to": args.to,
+          "request.checkOutFrom": args.checkOutFrom,
+          "request.checkOutTo": args.checkOutTo,
+          "request.updatedSince": args.updatedSince,
           "request.bookingType": args.bookingType,
           "request.status": args.status,
           "request.customerId": args.customerId,
