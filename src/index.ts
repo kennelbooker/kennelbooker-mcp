@@ -28,6 +28,9 @@ Finding things:
 - People: list_customers (search covers name, email and mobile), then
   get_customer, list_customer_pets or list_customer_bookings.
 - Animals: list_pets (search covers pet and owner name), then get_pet.
+- Extras scheduled on bookings (nail trims, baths and the like), with who is
+  assigned: list_additional_services, for a window of up to 31 days. Fetch the
+  window once; use updatedSince for follow-ups.
 
 Dates are ISO. Pass YYYY-MM-DD for a day, or a full ISO date-time for a
 boundary. Times come back in UTC.
